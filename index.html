@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>The Racing Journal</title>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -41,6 +41,18 @@ button{cursor:pointer}
 .tools{max-width:760px;margin:14px auto 0;display:flex;flex-wrap:wrap;gap:8px}
 .tools input{flex:1 1 200px;height:44px;border-radius:10px;border:0;padding:0 14px;background:#fff;color:#10211a}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
+@media (max-width:600px){
+.top{padding-top:max(16px,env(safe-area-inset-top))}
+.top .row{flex-wrap:wrap;gap:10px}
+.top h1{flex:1 1 calc(100% - 64px);white-space:nowrap;font-size:28px}
+.top h1 small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.add{flex:1 1 auto}
+.out{height:48px}
+.tools input{flex-basis:100%}
+.chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px;width:calc(100% + 32px)}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none}
+}
 .chip{height:44px;padding:0 14px;border-radius:999px;border:1px solid #3f6b58;background:transparent;color:#fff}
 .chip[aria-pressed=true]{background:#fff;color:var(--green);border-color:#fff;font-weight:600}
 </style>
