@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Racing Journal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a punter's own notebook — quick, practical, a bit of racecourse character.
+   IDEA: a racecard / form book you write your own eyecatchers into.
+   PICTURE: the list itself — each horse a racecard row with a silk-coloured cap number.
+   COLOUR+TYPE: racing green field, white card, silk yellow accent; Barlow Condensed racecard lettering + Barlow.
+   LAYOUT: green header band with search and filters, cards in one column, bottom sheet for add/edit. */
+:root{color-scheme:light dark;--bg:light-dark(#eef2ee,#0b1a14);--card:light-dark(#fff,#13261e);--ink:light-dark(#10211a,#e9f1ec);--mute:light-dark(#5b6d64,#9db1a6);--line:light-dark(#d9e2dc,#24392f);--green:#0f3d2e;--silk:#f2c230;--red:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.cond{font-family:"Barlow Condensed",Barlow,sans-serif;letter-spacing:.01em}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--silk);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--green);color:#fff;padding:20px max(5vw,16px) 18px;position:sticky;top:0;z-index:5}
+.top .row{display:flex;align-items:center;gap:12px;max-width:760px;margin:0 auto}
+.logo{flex:none;width:52px;height:52px;border-radius:14px;background:#eef2ee;display:grid;place-items:center}
+.top h1{margin:0;font-size:clamp(24px,6vw,32px);line-height:1.05;flex:1}
+.top h1 small{display:block;font:500 14px/1.3 Barlow,sans-serif;color:#bfd6ca;letter-spacing:0}
+.add{background:var(--silk);color:#1d1600;border:0;border-radius:999px;padding:0 20px;height:48px;font-weight:700;white-space:nowrap}
+.tools{max-width:760px;margin:14px auto 0;display:flex;flex-wrap:wrap;gap:8px}
+.tools input{flex:1 1 200px;height:44px;border-radius:10px;border:0;padding:0 14px;background:#fff;color:#10211a}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{height:44px;padding:0 14px;border-radius:999px;border:1px solid #3f6b58;background:transparent;color:#fff}
+.chip[aria-pressed=true]{background:#fff;color:var(--green);border-color:#fff;font-weight:600}
+</style>
+<header class="top">
+  <div class="row">
+    <span class="logo"><svg width="34" height="42" viewBox="40 6 94 118" aria-hidden="true"><rect x="42" y="8" width="90" height="114" rx="10" fill="#0f3d2e"></rect><rect x="42" y="8" width="16" height="114" rx="6" fill="#0a2a20"></rect><rect x="58" y="30" width="74" height="22" fill="#f2c230"></rect><rect x="76" y="30" width="18" height="11" fill="#0f3d2e"></rect><rect x="112" y="30" width="20" height="11" fill="#0f3d2e"></rect><rect x="58" y="41" width="18" height="11" fill="#0f3d2e"></rect><rect x="94" y="41" width="18" height="11" fill="#0f3d2e"></rect><g transform="translate(61 60) scale(0.48)"><path d="M58 0 L64 10 C74 18 86 38 92 62 L96 100 L60 100 C58 88 56 80 50 74 C44 72 36 74 28 78 C20 82 10 82 7 76 C4 70 8 64 14 58 C24 46 34 32 46 18 L52 12 Z" fill="#f2c230"></path><path d="M64 10 C76 22 84 40 88 62 L90 100 L84 100 C82 76 78 50 66 26 Z" fill="#d9a514"></path><circle cx="46" cy="34" r="4" fill="#0f3d2e"></circle><circle cx="12" cy="70" r="2.5" fill="#0f3d2e"></circle></g><path d="M110 8 V112 L118 104 L126 112 V8 Z" fill="#d9453a"></path></svg></span>
+    <h1>The Racing Journal<small>Your notebook of horses to follow</small></h1>
+    <button class="add" id="addBtn">+ Add horse</button>
+    <button class="out" id="outBtn" style="display:none">Log out</button>
+  </div>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search horse, trainer, jockey or note" aria-label="Search">
+    <div class="chips" id="chips">
+      <button class="chip" data-f="all" aria-pressed="true">All</button>
+      <button class="chip" data-f="watching" aria-pressed="false">Watching</button>
+      <button class="chip" data-f="backnext" aria-pressed="false">Back next time</button>
+      <button class="chip" data-f="done" aria-pressed="false">Done with</button>
+    </div>
+  </div>
+</header>
+
+<style>
+main{max-width:760px;margin:0 auto;padding:18px max(4vw,12px) 90px}
+.status{font-size:14px;color:var(--mute);margin:0 0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px;display:grid;grid-template-columns:52px minmax(0,1fr);gap:4px 14px}
+.cap{grid-row:span 3;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font:700 22px "Barlow Condensed",sans-serif;color:#1d1600;box-shadow:inset 0 -6px 0 rgba(0,0,0,.15)}
+.card h2{margin:0;font-size:26px;line-height:1.05;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.badge{font:600 13px Barlow,sans-serif;padding:3px 10px;border-radius:999px;background:var(--bg);border:1px solid var(--line);white-space:nowrap}
+.badge.backnext{background:var(--silk);color:#1d1600;border-color:var(--silk)}
+.badge.done{color:var(--mute)}
+.suits{font-size:14px;color:var(--mute)}
+.runs{grid-column:1/-1;margin-top:8px;border-top:1px dashed var(--line)}
+.run{padding:10px 0;border-bottom:1px dashed var(--line)}
+.run:last-child{border-bottom:0}
+.run .meta{display:flex;flex-wrap:wrap;gap:4px 12px;font-weight:600}
+.run .meta .pos{color:var(--green);white-space:nowrap}
+:root[data-theme=dark] .run .meta .pos{color:var(--silk)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .run .meta .pos{color:var(--silk)}}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.tag{font-size:13px;padding:2px 9px;border-radius:6px;background:light-dark(#e3efe8,#1d3a2d)}
+.run p{margin:4px 0 0;white-space:pre-wrap}
+.acts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.btn{height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:transparent;display:inline-flex;align-items:center;text-decoration:none;color:inherit;font-weight:500}
+.btn.go{background:var(--green);color:#fff;border-color:var(--green)}
+.btn.del{color:var(--red)}
+.empty{text-align:center;padding:40px 16px;color:var(--mute)}
+.empty h2{color:var(--ink);font-size:28px;margin:0 0 6px}
+</style>
+<style>
+.auth{max-width:420px;margin:0 auto;padding:40px 16px 80px}
+.auth form{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px}
+.auth h2{margin:0 0 4px;font-size:30px}
+.auth label{display:block;font-weight:600;font-size:14px;margin:14px 0 4px}
+.auth input{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--bg)}
+.auth .go{width:100%;margin-top:18px;justify-content:center}
+.link{background:none;border:0;color:inherit;text-decoration:underline;padding:12px 0;min-height:44px}
+.out{background:transparent;color:#fff;border:1px solid #3f6b58;border-radius:999px;height:48px;padding:0 14px;white-space:nowrap}
+</style>
+<section class="auth" id="auth" style="display:none">
+  <form id="authForm" novalidate>
+    <h2 id="authTitle">Log in</h2>
+    <p class="hint" style="margin:0">Your own journal of horses to follow.</p>
+    <label for="authEmail">Email</label>
+    <input id="authEmail" type="email" autocomplete="email">
+    <label for="authPass">Password</label>
+    <input id="authPass" type="password" autocomplete="current-password">
+    <button class="btn go" id="authGo" type="submit">Log in</button>
+    <p class="err" id="authMsg" role="status"></p>
+    <button class="link" id="authSwap" type="button">New here? Create an account</button>
+  </form>
+</section>
+<main id="app" style="display:none">
+  <p class="status" id="status">Loading your journal…</p>
+  <div id="list"></div>
+</main>
+
+<style>
+.sheet{position:fixed;inset:0;background:rgba(5,15,10,.55);display:none;align-items:flex-end;justify-content:center;z-index:20}
+.sheet.open{display:flex}
+.panel{background:var(--card);width:100%;max-width:620px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:20px max(4vw,16px) 24px}
+.panel h2{margin:0 0 12px;font-size:28px}
+label{display:block;font-weight:600;font-size:14px;margin:12px 0 4px}
+.panel input,.panel select,.panel textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--bg)}
+.panel textarea{min-height:90px;resize:vertical}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px}
+.pick{display:flex;flex-wrap:wrap;gap:6px}
+.pick button{min-height:40px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:transparent;font-size:14px}
+.pick button[aria-pressed=true]{background:var(--green);color:#fff;border-color:var(--green)}
+.hint{font-size:13px;color:var(--mute);margin:4px 0 0}
+.foot{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
+.err{color:var(--red);font-size:14px;min-height:1.2em;margin:8px 0 0}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#10211a;color:#fff;padding:10px 10px 10px 16px;border-radius:12px;display:none;gap:12px;align-items:center;z-index:30;max-width:92vw}
+.toast.show{display:flex}
+.toast button{background:var(--silk);color:#1d1600;border:0;border-radius:8px;height:40px;padding:0 14px;font-weight:700}
+</style>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+  <form class="panel" id="form" novalidate>
+    <h2 id="sheetTitle">Add a horse</h2>
+    <div id="horseFields">
+      <label for="fName">Horse</label>
+      <input id="fName" autocomplete="off" placeholder="e.g. Galopin Des Champs">
+      <label for="fTrainer">Trainer</label>
+      <input id="fTrainer" autocomplete="off" placeholder="e.g. Willie Mullins">
+      <label for="fStatus">Status</label>
+      <select id="fStatus">
+        <option value="watching">Watching</option>
+        <option value="backnext">Back next time</option>
+        <option value="done">Done with</option>
+      </select>
+      <label>Likely to suit</label>
+      <div class="pick" id="fGoing"></div>
+      <label for="fTrip">Trip that should suit</label>
+      <input id="fTrip" placeholder="e.g. 2m4f+, or step up in trip">
+    </div>
+    <div id="runFields">
+      <h3 class="cond" id="runHead" style="margin:18px 0 0;font-size:20px">The run you noticed</h3>
+      <div class="two">
+        <div><label for="fDate">Date</label><input id="fDate" type="date"></div>
+        <div><label for="fPos">Finished</label><input id="fPos" placeholder="e.g. 5th of 14"></div>
+      </div>
+      <label for="fJockey">Jockey</label>
+      <input id="fJockey" autocomplete="off" placeholder="e.g. Paul Townend">
+      <label for="fOdds">Odds</label>
+      <input id="fOdds" autocomplete="off" placeholder="e.g. 12/1, or 4.5">
+      <p class="hint">The price it went off at, or what you got on it.</p>
+      <label for="fCourse">Course / race</label>
+      <input id="fCourse" placeholder="e.g. Leopardstown, 3:10 handicap hurdle">
+      <label>What happened</label>
+      <div class="pick" id="fTags"></div>
+      <label for="fNote">Why you liked it</label>
+      <textarea id="fNote" placeholder="e.g. Caught midfield with nowhere to go, flew home once clear"></textarea>
+    </div>
+    <p class="err" id="err"></p>
+    <div class="foot">
+      <button type="button" class="btn" id="cancel">Cancel</button>
+      <button type="submit" class="btn go" id="save">Save</button>
+    </div>
+  </form>
+</div>
+<div class="toast" id="toast" role="status"><span id="toastMsg"></span><button id="undo" type="button">Undo</button></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+{
+const GOING=['Heavy','Soft','Yielding','Good','Firm'];
+const TAGS=['Caught midfield','Blocked / no run','Finished strongly','Slowly away','Hampered','Too far back','Wrong ground','Wrong trip','Badly drawn','Jockey error'];
+const SILKS=['#f2c230','#e85d4a','#4fa3e0','#f08fc0','#8fd16a','#f59b3a','#b99cf0','#5fd0c0'];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const fmtDate=s=>{if(!s)return '';const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('en-IE',{day:'numeric',month:'short',year:'numeric'})};
+const STATUS={watching:'Watching',backnext:'Back next time',done:'Done with'};
+const latest=h=>(h.runs||[]).reduce((a,r)=>r.date>a?r.date:a,'');
+let horses=[],filter='all',query='',mode=null,editId=null,runIdx=null,lastDeleted=null,store=null,toastTimer;
+
+/* ---------- storage: Supabase (each user's own horses, private) ---------- */
+const SUPABASE_URL='https://jwpotduzowmnbaetyuzq.supabase.co';
+const SUPABASE_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp3cG90ZHV6b3dtbmJhZXR5dXpxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY4MjQ0OTUsImV4cCI6MjExMjQwMDQ5NX0.n_cgSzZKj8tHx1VZopZ59VBAYKGtbUJ8ieloWFu3H3M';
+const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const toRow=h=>({id:h.id,name:h.name,trainer:h.trainer||null,status:h.status||'watching',going:h.going||[],trip:h.trip||null,runs:h.runs||[],updated_at:new Date().toISOString()});
+const fromRow=r=>({id:r.id,name:r.name,trainer:r.trainer||'',status:r.status,going:r.going||[],trip:r.trip||'',runs:r.runs||[]});
+async function load(){
+  const {data,error}=await sb.from('horses').select('*');
+  if(error){$('status').textContent='Couldn\u2019t load your journal — check your connection and reload.';return}
+  horses=data.map(fromRow);$('status').textContent='';render();
+}
+store={
+  async save(h){const {error}=await sb.from('horses').upsert(toRow(h));if(error)throw error;const i=horses.findIndex(x=>x.id===h.id);if(i<0)horses.push(h);else horses[i]=h;render()},
+  async remove(id){const {error}=await sb.from('horses').delete().eq('id',id);if(error)throw error;horses=horses.filter(x=>x.id!==id);render()}
+};
+/* ---------- accounts ---------- */
+let signup=false;
+function showAuth(on){$('addBtn').style.display=on?'none':'';document.querySelector('.tools').style.display=on?'none':'';$('auth').style.display=on?'':'none';$('app').style.display=on?'none':'';$('outBtn').style.display=on?'none':''}
+function setMode(up){signup=up;$('authTitle').textContent=up?'Create your account':'Log in';$('authGo').textContent=up?'Sign up':'Log in';$('authSwap').textContent=up?'Have an account? Log in':'New here? Create an account';$('authMsg').textContent=''}
+$('authSwap').addEventListener('click',()=>setMode(!signup));
+$('authForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const email=$('authEmail').value.trim(),password=$('authPass').value;
+  if(!email||password.length<6){$('authMsg').textContent='Enter your email and a password of at least 6 characters.';return}
+  $('authGo').disabled=true;$('authMsg').textContent=signup?'Creating account…':'Logging in…';
+  const {data,error}=signup?await sb.auth.signUp({email,password}):await sb.auth.signInWithPassword({email,password});
+  $('authGo').disabled=false;
+  if(error){$('authMsg').textContent=error.message;return}
+  if(signup&&!data.session){$('authMsg').textContent='Check your email for a link to confirm your account, then log in.';setTimeout(()=>setMode(false),50);return}
+  $('authMsg').textContent='';
+});
+$('outBtn').addEventListener('click',()=>sb.auth.signOut());
+sb.auth.onAuthStateChange((ev,session)=>{
+  if(session){showAuth(false);if(ev!=='TOKEN_REFRESHED')load()}
+  else{horses=[];render();showAuth(true)}
+});
+function init(){}
+
+/* ---------- list ---------- */
+function render(){
+  const q=query.trim().toLowerCase();
+  const list=horses
+    .filter(h=>filter==='all'||h.status===filter)
+    .filter(h=>!q||[h.name,h.trainer,h.trip,...(h.runs||[]).flatMap(r=>[r.course,r.jockey,r.note,...(r.tags||[])])].join(' ').toLowerCase().includes(q))
+    .sort((a,b)=>latest(b).localeCompare(latest(a))||a.name.localeCompare(b.name));
+  if(!horses.length){
+    $('list').innerHTML='<div class="empty"><h2>No horses yet</h2><p>Saw one get caught midfield or finish like a train? Add it with <b>+ Add horse</b> and note why you liked it.</p></div>';return}
+  if(!list.length){$('list').innerHTML='<div class="empty"><p>No horses match that.</p></div>';return}
+  $('list').innerHTML=list.map(h=>{
+    const i=horses.indexOf(h);
+    const suits=[(h.going||[]).join(' / '),h.trip].filter(Boolean).join(' · ');
+    const runs=[...(h.runs||[])].map((r,ri)=>({...r,ri})).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+    const news='https://news.google.com/search?q='+encodeURIComponent('"'+h.name+'" horse')+'&hl=en-IE&gl=IE&ceid=IE:en';
+    const search='https://www.google.com/search?q='+encodeURIComponent('"'+h.name+'" horse next run racecard');
+    return `<article class="card">
+      <div class="cap" style="background:${SILKS[i%SILKS.length]}">${esc((h.name||'?').trim().charAt(0).toUpperCase())}</div>
+      <h2>${esc(h.name)} <span class="badge ${esc(h.status)}">${esc(STATUS[h.status]||'Watching')}</span></h2>
+      <div class="suits">${h.trainer?'Trainer: <b style="color:var(--ink)">'+esc(h.trainer)+'</b>':'Trainer not added'}${suits?' · Should suit: '+esc(suits):''}</div>
+      <div class="suits">${runs.length} run${runs.length===1?'':'s'} noted</div>
+      <div class="runs">${runs.map(r=>`<div class="run">
+        <div class="meta"><span>${esc(fmtDate(r.date))}</span><span>${esc(r.course)}</span>${r.pos?`<span class="pos">${esc(r.pos)}</span>`:''}${r.odds?`<span class="pos">@ ${esc(r.odds)}</span>`:''}${r.jockey?`<span style="font-weight:500">Ridden by ${esc(r.jockey)}</span>`:''}</div>
+        ${(r.tags||[]).length?`<div class="tags">${r.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>`:''}
+        ${r.note?`<p>${esc(r.note)}</p>`:''}
+        <button class="btn" style="height:36px;margin-top:6px;font-size:14px" data-a="editrun" data-id="${esc(h.id)}" data-ri="${r.ri}">Edit run</button>
+      </div>`).join('')}</div>
+      <div class="acts">
+        <a class="btn go" href="${search}" target="_blank" rel="noopener">Check next run ↗</a>
+        <a class="btn" href="${news}" target="_blank" rel="noopener">News ↗</a>
+        <button class="btn" data-a="addrun" data-id="${esc(h.id)}">+ Add a run</button>
+        <button class="btn" data-a="edit" data-id="${esc(h.id)}">Edit horse</button>
+        <button class="btn del" data-a="del" data-id="${esc(h.id)}">Delete</button>
+      </div>
+    </article>`}).join('');
+}
+
+/* ---------- form ---------- */
+function picks(el,items,on){el.innerHTML=items.map(t=>`<button type="button" aria-pressed="${on.includes(t)}">${esc(t)}</button>`).join('')}
+const picked=el=>[...el.querySelectorAll('button[aria-pressed=true]')].map(b=>b.textContent);
+function open(m,h,ri){
+  mode=m;editId=h?h.id:null;runIdx=ri??null;$('err').textContent='';
+  const r=(h&&ri!=null)?h.runs[ri]:{};
+  $('horseFields').style.display=(m==='new'||m==='edit')?'':'none';
+  $('runFields').style.display=(m==='edit')?'none':'';
+  $('sheetTitle').textContent={new:'Add a horse',edit:'Edit '+(h&&h.name),addrun:'New run — '+(h&&h.name),editrun:'Edit run — '+(h&&h.name)}[m];
+  $('runHead').style.display=m==='new'?'':'none';
+  $('fName').value=h?h.name:'';$('fStatus').value=h?h.status:'watching';$('fTrip').value=h?h.trip||'':'';$('fTrainer').value=h?h.trainer||'':'';
+  picks($('fGoing'),GOING,h?h.going||[]:[]);
+  $('fDate').value=r.date||today();$('fPos').value=r.pos||'';$('fOdds').value=r.odds||'';$('fJockey').value=r.jockey||'';$('fCourse').value=r.course||'';$('fNote').value=r.note||'';
+  picks($('fTags'),TAGS,r.tags||[]);
+  $('sheet').classList.add('open');
+  setTimeout(()=>(m==='new'||m==='edit'?$('fName'):$('fCourse')).focus(),30);
+}
+function close(){$('sheet').classList.remove('open');mode=null}
+async function submit(e){
+  e.preventDefault();
+  const run={date:$('fDate').value,pos:$('fPos').value.trim(),odds:$('fOdds').value.trim(),jockey:$('fJockey').value.trim(),course:$('fCourse').value.trim(),tags:picked($('fTags')),note:$('fNote').value.trim()};
+  const base=editId?horses.find(x=>x.id===editId):null;
+  let h=base?JSON.parse(JSON.stringify(base)):null;
+  if(mode==='new'||mode==='edit'){
+    const name=$('fName').value.trim();
+    if(!name){$('err').textContent='Give the horse a name.';return}
+    if(mode==='new'&&horses.some(x=>x.name.toLowerCase()===name.toLowerCase())){$('err').textContent='That horse is already in your notebook — use “+ Add a run” on it instead.';return}
+    h=h||{id:'h'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),runs:[],created:Date.now()};
+    Object.assign(h,{name,status:$('fStatus').value,going:picked($('fGoing')),trip:$('fTrip').value.trim(),trainer:$('fTrainer').value.trim()});
+    if(mode==='new'&&(run.course||run.note||run.pos||run.odds||run.jockey||run.tags.length))h.runs.push(run);
+  }else{
+    if(!run.course&&!run.note){$('err').textContent='Add at least the course or a note.';return}
+    if(mode==='addrun')h.runs.push(run);else h.runs[runIdx]=run;
+  }
+  h.updated=Date.now();
+  $('save').disabled=true;
+  try{await store.save(h);close()}catch(err){$('err').textContent='Couldn’t save — try again.'}
+  $('save').disabled=false;
+}
+async function del(id){
+  const h=horses.find(x=>x.id===id);if(!h)return;
+  lastDeleted=JSON.parse(JSON.stringify(h));
+  try{await store.remove(id)}catch(e){return}
+  $('toastMsg').textContent=h.name+' deleted';$('toast').classList.add('show');
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),6000);
+}
+
+/* ---------- events ---------- */
+$('addBtn').addEventListener('click',()=>store&&open('new'));
+$('cancel').addEventListener('click',close);
+$('sheet').addEventListener('click',e=>{if(e.target.id==='sheet')close()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&mode)close()});
+$('form').addEventListener('submit',submit);
+$('form').addEventListener('click',e=>{const b=e.target.closest('.pick button');if(b)b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true')});
+$('q').addEventListener('input',e=>{query=e.target.value;render()});
+$('chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;filter=b.dataset.f;document.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',c===b));render()});
+$('list').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-a]');if(!b||!store)return;
+  const h=horses.find(x=>x.id===b.dataset.id);if(!h)return;
+  const a=b.dataset.a;
+  if(a==='del')del(h.id);else if(a==='editrun')open('editrun',h,Number(b.dataset.ri));else open(a,h);
+});
+$('undo').addEventListener('click',async()=>{if(lastDeleted){await store.save(lastDeleted);lastDeleted=null}$('toast').classList.remove('show')});
+init();
+}
+</script>
+</body>
+</html>
