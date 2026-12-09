@@ -233,7 +233,7 @@ $('authForm').addEventListener('submit',async e=>{
   const email=$('authEmail').value.trim(),password=$('authPass').value;
   if(!email||password.length<6){$('authMsg').textContent='Enter your email and a password of at least 6 characters.';return}
   $('authGo').disabled=true;$('authMsg').textContent=signup?'Creating account…':'Logging in…';
-  const {data,error}=signup?await sb.auth.signUp({email,password}):await sb.auth.signInWithPassword({email,password});
+  const {data,error}=signup?await sb.auth.signUp({email,password,options:{emailRedirectTo:'https://bigsnipez.github.io/theracingjournal/'}}):await sb.auth.signInWithPassword({email,password});
   $('authGo').disabled=false;
   if(error){$('authMsg').textContent=error.message;return}
   if(signup&&!data.session){$('authMsg').textContent='Check your email for a link to confirm your account, then log in.';setTimeout(()=>setMode(false),50);return}
