@@ -77,6 +77,10 @@ button{cursor:pointer}
 <style>
 main{max-width:760px;margin:0 auto;padding:18px max(4vw,12px) 90px}
 .status{font-size:14px;color:var(--mute);margin:0 0 12px}
+.net{margin:0 0 12px;padding:10px 14px;border-radius:10px;font-size:14px;font-weight:500}
+.net.wait{background:light-dark(#fdf3d0,#3a3010);color:light-dark(#6b4e00,#f2d27a)}
+.net.ok{background:light-dark(#e1f2e8,#14351f);color:light-dark(#1d5e36,#9fdcb4)}
+.badge.wait{background:light-dark(#fdf3d0,#3a3010);color:light-dark(#6b4e00,#f2d27a);border-color:transparent}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px;display:grid;grid-template-columns:52px minmax(0,1fr);gap:4px 14px}
 .cap{grid-row:span 3;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font:700 22px "Barlow Condensed",sans-serif;color:#1d1600;box-shadow:inset 0 -6px 0 rgba(0,0,0,.15)}
 .card h2{margin:0;font-size:26px;line-height:1.05;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
@@ -125,6 +129,7 @@ main{max-width:760px;margin:0 auto;padding:18px max(4vw,12px) 90px}
   </form>
 </section>
 <main id="app" style="display:none">
+  <p class="net" id="net" role="status" style="display:none"></p>
   <p class="status" id="status">Loading your journal…</p>
   <div id="list"></div>
 </main>
@@ -192,6 +197,25 @@ label{display:block;font-weight:600;font-size:14px;margin:12px 0 4px}
     </div>
   </form>
 </div>
+<style>
+.shareimg{display:block;width:100%;max-width:340px;margin:0 auto;border-radius:12px;aspect-ratio:4/5;background:#0f3d2e}
+.check{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:500;margin-top:10px}
+.check input{width:22px;height:22px;accent-color:#0f3d2e}
+</style>
+<div class="sheet" id="shareSheet" role="dialog" aria-modal="true" aria-labelledby="shareTitle">
+  <div class="panel">
+    <h2 id="shareTitle">Share this horse</h2>
+    <img class="shareimg" id="shareImg" alt="Share image preview">
+    <label class="check"><input type="checkbox" id="shareNote" checked> Include my note</label>
+    <label class="check"><input type="checkbox" id="shareOdds" checked> Include the odds</label>
+    <p class="err" id="shareErr"></p>
+    <div class="foot">
+      <button type="button" class="btn" id="shareClose">Close</button>
+      <a class="btn" id="shareSave" download="racing-journal.png" href="#">Save image</a>
+      <button type="button" class="btn go" id="shareGo">Share</button>
+    </div>
+  </div>
+</div>
 <div class="toast" id="toast" role="status"><span id="toastMsg"></span><button id="undo" type="button">Undo</button></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
@@ -214,15 +238,69 @@ const SUPABASE_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSI
 const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const toRow=h=>({id:h.id,name:h.name,trainer:h.trainer||null,status:h.status||'watching',going:h.going||[],trip:h.trip||null,runs:h.runs||[],updated_at:new Date().toISOString()});
 const fromRow=r=>({id:r.id,name:r.name,trainer:r.trainer||'',status:r.status,going:r.going||[],trip:r.trip||'',runs:r.runs||[]});
+/* offline: every change is kept on the phone first, then uploaded */
+let uid=null,flushing=false;
+const K=k=>'rj.'+k+'.'+uid;
+const lsGet=(k,d)=>{try{return JSON.parse(localStorage.getItem(K(k)))??d}catch(e){return d}};
+const lsSet=(k,v)=>{try{localStorage.setItem(K(k),JSON.stringify(v))}catch(e){}};
+const queue=()=>lsGet('queue',[]);
+const pendingIds=()=>new Set(queue().map(o=>o.t==='save'?o.h.id:null).filter(Boolean));
+function cache(){lsSet('cache',horses)}
+function applyQueue(list){
+  for(const o of queue()){
+    if(o.t==='save'){const i=list.findIndex(x=>x.id===o.h.id);if(i<0)list.push(o.h);else list[i]=o.h}
+    else list=list.filter(x=>x.id!==o.id);
+  }
+  return list;
+}
+function netBanner(msg,kind){
+  const el=$('net');if(!msg){el.style.display='none';return}
+  el.className='net '+kind;el.textContent=msg;el.style.display='';
+}
+function showQueueState(){
+  const n=queue().length;
+  if(!n){netBanner('');return}
+  netBanner((navigator.onLine?'Uploading… ':'No signal · ')+n+(n===1?' change':' changes')+' saved on your phone. '+(navigator.onLine?'':'They’ll upload when you’re back online.'),'wait');
+}
+async function flush(){
+  if(flushing||!uid)return;
+  let q=queue();if(!q.length){showQueueState();return}
+  flushing=true;showQueueState();let done=0;
+  while(q.length){
+    const o=q[0];
+    const {error}=o.t==='save'?await sb.from('horses').upsert(toRow(o.h)):await sb.from('horses').delete().eq('id',o.id);
+    if(error){
+      const offline=!navigator.onLine||/fetch|network|Load failed/i.test(error.message||'');
+      if(offline)break;
+      o.tries=(o.tries||0)+1;if(o.tries<5){lsSet('queue',q);break}
+    }
+    q.shift();lsSet('queue',q);done++;
+  }
+  flushing=false;render();
+  if(!queue().length&&done){netBanner('Back online · '+done+(done===1?' change':' changes')+' uploaded','ok');setTimeout(()=>{if(!queue().length)netBanner('')},4000)}
+  else showQueueState();
+}
 async function load(){
+  horses=applyQueue(lsGet('cache',[]));
+  if(horses.length){$('status').textContent='';render()}
   const {data,error}=await sb.from('horses').select('*');
-  if(error){$('status').textContent='Couldn\u2019t load your journal — check your connection and reload.';return}
-  horses=data.map(fromRow);$('status').textContent='';render();
+  if(error){
+    if(!horses.length)$('status').textContent=navigator.onLine?'Couldn’t load your journal. Pull down to try again.':'No signal. Your journal will load when you’re back online.';
+    showQueueState();return}
+  horses=applyQueue(data.map(fromRow));cache();$('status').textContent='';render();flush();
 }
 store={
-  async save(h){const {error}=await sb.from('horses').upsert(toRow(h));if(error)throw error;const i=horses.findIndex(x=>x.id===h.id);if(i<0)horses.push(h);else horses[i]=h;render()},
-  async remove(id){const {error}=await sb.from('horses').delete().eq('id',id);if(error)throw error;horses=horses.filter(x=>x.id!==id);render()}
+  async save(h){
+    const i=horses.findIndex(x=>x.id===h.id);if(i<0)horses.push(h);else horses[i]=h;
+    cache();const q=queue();q.push({t:'save',h});lsSet('queue',q);render();flush();
+  },
+  async remove(id){
+    horses=horses.filter(x=>x.id!==id);cache();const q=queue();q.push({t:'del',id});lsSet('queue',q);render();flush();
+  }
 };
+window.addEventListener('online',flush);
+window.addEventListener('offline',showQueueState);
+setInterval(()=>{if(queue().length)flush()},20000);
 /* ---------- accounts ---------- */
 let signup=false;
 function showAuth(on){$('addBtn').style.display=on?'none':'';document.querySelector('.tools').style.display=on?'none':'';$('auth').style.display=on?'':'none';$('app').style.display=on?'none':'';$('outBtn').style.display=on?'none':''}
@@ -241,8 +319,8 @@ $('authForm').addEventListener('submit',async e=>{
 });
 $('outBtn').addEventListener('click',()=>sb.auth.signOut());
 sb.auth.onAuthStateChange((ev,session)=>{
-  if(session){showAuth(false);if(ev!=='TOKEN_REFRESHED')load()}
-  else{horses=[];render();showAuth(true)}
+  if(session){uid=session.user.id;showAuth(false);if(ev!=='TOKEN_REFRESHED')load()}
+  else{uid=null;horses=[];render();netBanner('');showAuth(true)}
 });
 function init(){}
 
@@ -256,15 +334,16 @@ function render(){
   if(!horses.length){
     $('list').innerHTML='<div class="empty"><h2>No horses yet</h2><p>Saw one get caught midfield or finish like a train? Add it with <b>+ Add horse</b> and note why you liked it.</p></div>';return}
   if(!list.length){$('list').innerHTML='<div class="empty"><p>No horses match that.</p></div>';return}
+  const pendingSet=uid?pendingIds():new Set();
   $('list').innerHTML=list.map(h=>{
-    const i=horses.indexOf(h);
+    const i=horses.indexOf(h);const pend=pendingSet;
     const suits=[(h.going||[]).join(' / '),h.trip].filter(Boolean).join(' · ');
     const runs=[...(h.runs||[])].map((r,ri)=>({...r,ri})).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
     const news='https://news.google.com/search?q='+encodeURIComponent('"'+h.name+'" horse')+'&hl=en-IE&gl=IE&ceid=IE:en';
     const search='https://www.google.com/search?q='+encodeURIComponent('"'+h.name+'" horse next run racecard');
     return `<article class="card">
       <div class="cap" style="background:${SILKS[i%SILKS.length]}">${esc((h.name||'?').trim().charAt(0).toUpperCase())}</div>
-      <h2>${esc(h.name)} <span class="badge ${esc(h.status)}">${esc(STATUS[h.status]||'Watching')}</span></h2>
+      <h2>${esc(h.name)} <span class="badge ${esc(h.status)}">${esc(STATUS[h.status]||'Watching')}</span>${pend.has(h.id)?'<span class="badge wait">Waiting to upload</span>':''}</h2>
       <div class="suits">${h.trainer?'Trainer: <b style="color:var(--ink)">'+esc(h.trainer)+'</b>':'Trainer not added'}${suits?' · Should suit: '+esc(suits):''}</div>
       <div class="suits">${runs.length} run${runs.length===1?'':'s'} noted</div>
       <div class="runs">${runs.map(r=>`<div class="run">
@@ -276,6 +355,7 @@ function render(){
       <div class="acts">
         <a class="btn go" href="${search}" target="_blank" rel="noopener">Check next run ↗</a>
         <a class="btn" href="${news}" target="_blank" rel="noopener">News ↗</a>
+        <button class="btn" data-a="share" data-id="${esc(h.id)}">Share</button>
         <button class="btn" data-a="addrun" data-id="${esc(h.id)}">+ Add a run</button>
         <button class="btn" data-a="edit" data-id="${esc(h.id)}">Edit horse</button>
         <button class="btn del" data-a="del" data-id="${esc(h.id)}">Delete</button>
@@ -330,6 +410,74 @@ async function del(id){
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),6000);
 }
 
+
+/* ---------- share image ---------- */
+const LOGO='<svg xmlns="http://www.w3.org/2000/svg" width="188" height="236" viewBox="40 6 94 118"><rect x="42" y="8" width="90" height="114" rx="10" fill="#0f3d2e"/><rect x="42" y="8" width="16" height="114" rx="6" fill="#0a2a20"/><rect x="58" y="30" width="74" height="22" fill="#f2c230"/><rect x="76" y="30" width="18" height="11" fill="#0f3d2e"/><rect x="112" y="30" width="20" height="11" fill="#0f3d2e"/><rect x="58" y="41" width="18" height="11" fill="#0f3d2e"/><rect x="94" y="41" width="18" height="11" fill="#0f3d2e"/><g transform="translate(61 60) scale(0.48)"><path d="M58 0 L64 10 C74 18 86 38 92 62 L96 100 L60 100 C58 88 56 80 50 74 C44 72 36 74 28 78 C20 82 10 82 7 76 C4 70 8 64 14 58 C24 46 34 32 46 18 L52 12 Z" fill="#f2c230"/><path d="M64 10 C76 22 84 40 88 62 L90 100 L84 100 C82 76 78 50 66 26 Z" fill="#d9a514"/><circle cx="46" cy="34" r="4" fill="#0f3d2e"/></g><path d="M110 8 V112 L118 104 L126 112 V8 Z" fill="#d9453a"/></svg>';
+let logoImg=null,shareHorse=null,shareBlob=null,shareUrl=null;
+function getLogo(){if(logoImg)return Promise.resolve(logoImg);return new Promise((ok,no)=>{const im=new Image();im.onload=()=>{logoImg=im;ok(im)};im.onerror=no;im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(LOGO)})}
+function wrap(ctx,text,maxW,maxLines){
+  const words=String(text).split(/\s+/).filter(Boolean),lines=[];let line='';
+  for(const w of words){const t=line?line+' '+w:w;if(ctx.measureText(t).width<=maxW)line=t;else{if(line)lines.push(line);line=w}}
+  if(line)lines.push(line);
+  if(lines.length>maxLines){lines.length=maxLines;let l=lines[maxLines-1];while(l&&ctx.measureText(l+'…').width>maxW)l=l.slice(0,-1);lines[maxLines-1]=l.trimEnd()+'…'}
+  return lines;
+}
+function rrect(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
+async function drawShare(h,withNote,withOdds){
+  await Promise.all([document.fonts.load('700 120px "Barlow Condensed"'),document.fonts.load('500 40px Barlow'),document.fonts.load('400 40px Barlow')]).catch(()=>{});
+  const logo=await getLogo().catch(()=>null);
+  const W=1080,H=1350,P=88,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+  x.fillStyle='#0f3d2e';x.fillRect(0,0,W,H);
+  /* header */
+  x.fillStyle='#eef2ee';rrect(x,P,P,104,104,24);x.fill();
+  if(logo)x.drawImage(logo,P+24,P+14,56,76);
+  x.textBaseline='alphabetic';x.fillStyle='#ffffff';x.font='700 46px "Barlow Condensed", sans-serif';x.fillText('The Racing Journal',P+132,P+52);
+  x.fillStyle='#bfd6ca';x.font='500 30px Barlow, sans-serif';x.fillText('An eyecatcher to follow',P+132,P+92);
+  /* horse */
+  let y=P+104+150;
+  x.fillStyle='#ffffff';x.font='700 128px "Barlow Condensed", sans-serif';
+  for(const l of wrap(x,h.name,W-2*P,2)){x.fillText(l,P,y);y+=120}
+  y+=4;
+  if(h.trainer){x.fillStyle='#bfd6ca';x.font='500 38px Barlow, sans-serif';x.fillText(wrap(x,'Trainer: '+h.trainer,W-2*P,1)[0],P,y);y+=50}
+  const r=[...(h.runs||[])].sort((a,b)=>(b.date||'').localeCompare(a.date||''))[0]||{};
+  const bits=[r.course,r.date&&fmtDate(r.date).replace(/ \d{4}$/,''),r.pos].filter(Boolean);
+  let race=bits.join('  ·  ');if(withOdds&&r.odds)race+=(race?'  @ ':'@ ')+r.odds;
+  y+=40;
+  if(race){x.fillStyle='#f2c230';x.font='500 40px Barlow, sans-serif';for(const l of wrap(x,race,W-2*P,2)){x.fillText(l,P,y);y+=54}}
+  if(r.tags&&r.tags.length){x.fillStyle='#bfd6ca';x.font='400 34px Barlow, sans-serif';for(const l of wrap(x,r.tags.join(', '),W-2*P,1)){x.fillText(l,P,y);y+=50}}
+  if(withNote&&r.note){
+    y+=36;
+    x.fillStyle='#ffffff';x.font='400 46px Barlow, sans-serif';
+    const lines=wrap(x,'“'+r.note+'”',W-2*P,Math.max(1,Math.floor((H-P-120-y)/64)));
+    for(const l of lines){x.fillText(l,P,y);y+=64}
+  }
+  /* footer */
+  x.fillStyle='#f2c230';x.fillRect(P,H-P-78,72,6);
+  x.fillStyle='#bfd6ca';x.font='500 32px Barlow, sans-serif';x.fillText('Keep your own at bigsnipez.github.io/theracingjournal',P,H-P-16);
+  return new Promise(ok=>c.toBlob(ok,'image/png'));
+}
+async function refreshShare(){
+  if(!shareHorse)return;
+  $('shareErr').textContent='';
+  shareBlob=await drawShare(shareHorse,$('shareNote').checked,$('shareOdds').checked);
+  if(shareUrl)URL.revokeObjectURL(shareUrl);
+  shareUrl=URL.createObjectURL(shareBlob);$('shareImg').src=shareUrl;$('shareSave').href=shareUrl;
+  $('shareSave').download=(shareHorse.name||'horse').replace(/[^a-z0-9]+/gi,'-').toLowerCase()+'-racing-journal.png';
+  const f=new File([shareBlob],$('shareSave').download,{type:'image/png'});
+  $('shareGo').style.display=(navigator.canShare&&navigator.canShare({files:[f]}))?'':'none';
+}
+function openShare(h){shareHorse=h;$('shareSheet').classList.add('open');$('shareImg').removeAttribute('src');refreshShare()}
+$('shareNote').addEventListener('change',refreshShare);
+$('shareOdds').addEventListener('change',refreshShare);
+$('shareClose').addEventListener('click',()=>$('shareSheet').classList.remove('open'));
+$('shareSheet').addEventListener('click',e=>{if(e.target.id==='shareSheet')$('shareSheet').classList.remove('open')});
+$('shareGo').addEventListener('click',async()=>{
+  if(!shareBlob)return;
+  const f=new File([shareBlob],$('shareSave').download,{type:'image/png'});
+  try{await navigator.share({files:[f],text:'My eyecatcher: '+shareHorse.name+' — bigsnipez.github.io/theracingjournal'})}
+  catch(e){if(e.name!=='AbortError')$('shareErr').textContent='Couldn’t open sharing. Use Save image instead.'}
+});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* ---------- events ---------- */
 $('addBtn').addEventListener('click',()=>store&&open('new'));
 $('cancel').addEventListener('click',close);
@@ -343,7 +491,7 @@ $('list').addEventListener('click',e=>{
   const b=e.target.closest('button[data-a]');if(!b||!store)return;
   const h=horses.find(x=>x.id===b.dataset.id);if(!h)return;
   const a=b.dataset.a;
-  if(a==='del')del(h.id);else if(a==='editrun')open('editrun',h,Number(b.dataset.ri));else open(a,h);
+  if(a==='share')openShare(h);else if(a==='del')del(h.id);else if(a==='editrun')open('editrun',h,Number(b.dataset.ri));else open(a,h);
 });
 $('undo').addEventListener('click',async()=>{if(lastDeleted){await store.save(lastDeleted);lastDeleted=null}$('toast').classList.remove('show')});
 init();
