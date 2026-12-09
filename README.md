@@ -1,6 +1,6 @@
-# The Racing Journal
+# Next Time Out
 
-A journal of horses to follow: save horses that ran better than their finishing position showed (caught midfield, blocked, finished strongly), note why, and check when they run next.
+A list of horses to follow: save horses that ran better than their finishing position showed (caught midfield, blocked, finished strongly), note why, and check when they run next.
 
 Live at https://bigsnipez.github.io/theracingjournal/
 

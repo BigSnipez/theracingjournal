@@ -1,6 +1,6 @@
 {
-  "name": "The Racing Journal",
-  "short_name": "Racing Journal",
+  "name": "Next Time Out",
+  "short_name": "Next Time Out",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
