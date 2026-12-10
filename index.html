@@ -144,6 +144,33 @@ main{max-width:760px;margin:0 auto;padding:18px max(4vw,12px) 90px}
 .menu-btn[hidden]{display:none}
 .menu-out{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--red);font-weight:600}
 </style>
+<style>
+.follow{max-width:560px;margin:18px auto 0;padding:0 16px}
+.follow[hidden]{display:none}
+.fcard{background:var(--card);border:2px solid #f2c230;border-radius:16px;padding:18px}
+.fkick{font-size:13px;font-weight:600;color:var(--mute);margin:0}
+.fcard h2{margin:2px 0 4px;font-size:30px;line-height:1.05}
+.fmeta{font-size:14px;color:var(--mute);margin:0 0 8px}
+.frace{font-weight:600;margin:0 0 6px}
+.fnote{margin:0 0 14px;white-space:pre-wrap}
+.fbtns{display:flex;gap:8px;flex-wrap:wrap}
+.fbtns .btn{flex:1 1 auto;justify-content:center}
+</style>
+<section class="follow" id="follow" hidden>
+  <div class="fcard">
+    <p class="fkick">A horse to follow, shared from Next Time Out</p>
+    <h2 id="fName"></h2>
+    <p class="fmeta" id="fMeta"></p>
+    <p class="frace" id="fRace"></p>
+    <p class="fnote" id="fNote"></p>
+    <p class="hint" id="fHint">Create a free account below and we’ll tell you the evening before it runs again.</p>
+    <div class="fbtns">
+      <button type="button" class="btn go" id="fGo" hidden>Follow this horse</button>
+      <button type="button" class="btn" id="fNo">No thanks</button>
+    </div>
+    <p class="err" id="fMsg" role="status"></p>
+  </div>
+</section>
 <section class="auth" id="auth" style="display:none">
   <form id="authForm" novalidate>
     <h2 id="authTitle">Log in</h2>
@@ -243,6 +270,8 @@ label{display:block;font-weight:600;font-size:14px;margin:12px 0 4px}
       <a class="btn" id="shareSave" download="next-time-out.png" href="#">Save image</a>
       <button type="button" class="btn go" id="shareGo">Share</button>
     </div>
+    <button type="button" class="btn" id="shareLink" style="width:100%;justify-content:center;margin-top:10px">Copy “follow this horse” link</button>
+    <p class="hint" id="shareLinkMsg">Put this link in your post. Anyone who taps it can add the horse to their own list.</p>
   </div>
 </div>
 <div class="toast" id="toast" role="status"><span id="toastMsg"></span><button id="undo" type="button">Undo</button></div>
@@ -360,6 +389,7 @@ function init(){}
 
 /* ---------- list ---------- */
 function render(){
+  try{followState()}catch(e){}
   {const n=horses.length,b=horses.filter(h=>h.status==='backnext').length;$('meCount').textContent=n+(n===1?' horse':' horses')+' in your list'+(b?' \u00b7 '+b+' to back next time':'');}
   const q=query.trim().toLowerCase();
   const list=horses
@@ -512,6 +542,57 @@ $('shareGo').addEventListener('click',async()=>{
   try{await navigator.share({files:[f],text:'My eyecatcher: '+shareHorse.name+' — bigsnipez.github.io/theracingjournal'})}
   catch(e){if(e.name!=='AbortError')$('shareErr').textContent='Couldn’t open sharing. Use Save image instead.'}
 });
+
+/* ---------- follow links (?f=ID) ---------- */
+const SITE_URL=location.origin+location.pathname;
+const followId=new URLSearchParams(location.search).get('f');
+let shared=null;
+function raceLine(r){return [r.course,r.date&&fmtDate(r.date),r.pos,r.odds&&('@ '+r.odds)].filter(Boolean).join(' · ')}
+async function loadShared(){
+  if(!followId)return;
+  const {data}=await sb.from('shares').select('horse').eq('id',followId).maybeSingle();
+  if(!data||!data.horse)return;
+  shared=data.horse;const r=shared.run||{};
+  $('fName').textContent=shared.name;
+  $('fMeta').textContent=[shared.trainer&&('Trainer: '+shared.trainer),shared.trip&&('Should suit: '+shared.trip)].filter(Boolean).join(' · ');
+  $('fRace').textContent=raceLine(r);
+  $('fNote').textContent=r.note?'“'+r.note+'”':'';
+  $('follow').hidden=false;followState();
+}
+function followState(){
+  if(!shared)return;
+  const inList=horses.some(x=>x.name.trim().toLowerCase()===shared.name.trim().toLowerCase());
+  $('fGo').hidden=!uid||inList;
+  $('fHint').hidden=!!uid;
+  if(uid&&inList)$('fMsg').textContent=shared.name+' is on your list. You’ll get an alert when it’s declared.';
+}
+function closeFollow(){$('follow').hidden=true;shared=null;history.replaceState(null,'',SITE_URL)}
+$('fNo').addEventListener('click',closeFollow);
+$('fGo').addEventListener('click',async()=>{
+  if(!shared||!store)return;
+  const r=shared.run||{};
+  const h={id:'h'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:shared.name,trainer:shared.trainer||'',status:'watching',going:shared.going||[],trip:shared.trip||'',runs:[{date:r.date||'',course:r.course||'',pos:r.pos||'',odds:r.odds||'',jockey:r.jockey||'',tags:r.tags||[],note:r.note?('Shared by Next Time Out: '+r.note):''}]};
+  await store.save(h);
+  $('fGo').hidden=true;$('fMsg').textContent='Added '+shared.name+' to your list. Turn on alerts (tap your initial, top right) to hear when it runs.';
+  setTimeout(()=>{if(shared)closeFollow()},6000);
+});
+async function makeFollowLink(h){
+  const r=[...(h.runs||[])].sort((a,b)=>(b.date||'').localeCompare(a.date||''))[0]||{};
+  const horse={name:h.name,trainer:h.trainer||'',trip:h.trip||'',going:h.going||[],run:{date:r.date||'',course:r.course||'',pos:r.pos||'',odds:r.odds||'',jockey:r.jockey||'',tags:r.tags||[],note:r.note||''}};
+  const {data,error}=await sb.from('shares').insert({horse}).select('id').single();
+  if(error)throw error;
+  return SITE_URL+'?f='+data.id;
+}
+$('shareLink').addEventListener('click',async()=>{
+  if(!shareHorse)return;
+  $('shareLinkMsg').textContent='Making link…';
+  try{
+    const link=await makeFollowLink(shareHorse);
+    try{await navigator.clipboard.writeText(link);$('shareLinkMsg').textContent='Copied: '+link}
+    catch(e){$('shareLinkMsg').textContent='Your link: '+link}
+  }catch(e){$('shareLinkMsg').textContent='Couldn’t make a link. Check your signal and try again.'}
+});
+loadShared().catch(()=>{});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 /* ---------- race-day alerts (web push) ---------- */
