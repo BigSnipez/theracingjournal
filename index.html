@@ -98,6 +98,21 @@ main{max-width:760px;margin:0 auto;padding:18px max(4vw,12px) 90px}
 .badge.wait{background:light-dark(#fdf3d0,#3a3010);color:light-dark(#6b4e00,#f2d27a);border-color:transparent}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px;display:grid;grid-template-columns:52px minmax(0,1fr);gap:4px 14px}
 .cap{grid-row:span 3;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font:700 22px "Barlow Condensed",sans-serif;color:#1d1600;box-shadow:inset 0 -6px 0 rgba(0,0,0,.15)}
+.cap.silk{background:none;box-shadow:none;border-radius:0}
+.cap.silk svg,.silkbtn svg{width:100%;height:100%;display:block}
+.silkrow{display:flex;align-items:center;gap:10px;margin-top:6px}
+.silkbtn{width:52px;height:52px;padding:2px;border:1px dashed var(--line);border-radius:12px;background:var(--bg);cursor:pointer;flex:none}
+.silkbtn.set{border-style:solid}
+.silkpick{margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:12px}
+.silkpick .lab{font-size:14px;font-weight:600;margin:10px 0 6px}
+.silkpick .lab:first-child{margin-top:0}
+.sws{display:flex;flex-wrap:wrap;gap:8px}
+.sw{width:32px;height:32px;border-radius:50%;border:1px solid rgba(0,0,0,.25);padding:0;cursor:pointer}
+.sw.on{outline:3px solid var(--ink);outline-offset:2px}
+.pats{display:flex;flex-wrap:wrap;gap:6px}
+.pats button{height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:500 14px Barlow,sans-serif;cursor:pointer}
+.pats button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.formfig{font-family:ui-monospace,Menlo,monospace;font-weight:700;letter-spacing:1px;color:var(--ink)}
 .card h2{margin:0;font-size:26px;line-height:1.05;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
 .badge{font:600 13px Barlow,sans-serif;padding:3px 10px;border-radius:999px;background:var(--bg);border:1px solid var(--line);white-space:nowrap}
 .badge.backnext{background:var(--silk);color:#1d1600;border-color:var(--silk)}
@@ -161,16 +176,16 @@ main{max-width:760px;margin:0 auto;padding:18px max(4vw,12px) 90px}
 <section class="follow" id="follow" hidden>
   <div class="fcard">
     <p class="fkick">A horse to follow, shared from Next Time Out</p>
-    <h2 id="fName"></h2>
-    <p class="fmeta" id="fMeta"></p>
-    <p class="frace" id="fRace"></p>
-    <p class="fnote" id="fNote"></p>
-    <p class="hint" id="fHint">Create a free account below and we’ll tell you the evening before it runs again.</p>
+    <h2 id="flName"></h2>
+    <p class="fmeta" id="flMeta"></p>
+    <p class="frace" id="flRace"></p>
+    <p class="fnote" id="flNote"></p>
+    <p class="hint" id="flHint">Create a free account below and we’ll tell you the evening before it runs again.</p>
     <div class="fbtns">
-      <button type="button" class="btn go" id="fGo" hidden>Follow this horse</button>
-      <button type="button" class="btn" id="fNo">No thanks</button>
+      <button type="button" class="btn go" id="flGo" hidden>Follow this horse</button>
+      <button type="button" class="btn" id="flNo">No thanks</button>
     </div>
-    <p class="fok" id="fMsg" role="status"></p>
+    <p class="fok" id="flMsg" role="status"></p>
   </div>
 </section>
 <section class="auth" id="auth" style="display:none">
@@ -219,6 +234,18 @@ label{display:block;font-weight:600;font-size:14px;margin:12px 0 4px}
       <input id="fName" autocomplete="off" placeholder="e.g. Galopin Des Champs">
       <label for="fTrainer">Trainer</label>
       <input id="fTrainer" autocomplete="off" placeholder="e.g. Willie Mullins">
+      <label for="fForm">Form <span style="font-weight:400;color:var(--mute)">(optional)</span></label>
+      <input id="fForm" autocomplete="off" placeholder="e.g. 3-21P4" style="font-family:ui-monospace,Menlo,monospace">
+      <label>Silks <span style="font-weight:400;color:var(--mute)">(optional)</span></label>
+      <div class="silkrow"><button type="button" class="silkbtn" id="silkBtn" aria-label="Pick silks"></button><span id="silkTxt" style="font-size:14px;color:var(--mute)">Tap to add the jockey’s colours</span></div>
+      <div class="silkpick" id="silkPick" hidden>
+        <div class="lab">Body</div><div class="sws" data-k="b"></div>
+        <div class="lab">Pattern</div><div class="pats" id="silkPats"></div>
+        <div class="lab">Pattern colour</div><div class="sws" data-k="a"></div>
+        <div class="lab">Sleeves</div><div class="sws" data-k="s"></div>
+        <div class="lab">Cap</div><div class="sws" data-k="c"></div>
+        <div style="display:flex;gap:8px;margin-top:12px"><button type="button" class="btn" id="silkDone" style="height:38px">Done</button><button type="button" class="btn" id="silkClear" style="height:38px">Remove silks</button></div>
+      </div>
       <label for="fStatus">Status</label>
       <select id="fStatus">
         <option value="watching">Watching</option>
@@ -285,6 +312,15 @@ const GOING=['Heavy','Soft','Yielding','Good','Firm'];
 const TAGS=['Caught midfield','Blocked / no run','Finished strongly','Slowly away','Hampered','Too far back','Wrong ground','Wrong trip','Badly drawn','Jockey error'];
 const SILKS=['#f2c230','#e85d4a','#4fa3e0','#f08fc0','#8fd16a','#f59b3a','#b99cf0','#5fd0c0'];
 const $=id=>document.getElementById(id);
+const SILK_COLS=['#ffffff','#111111','#8a8a8a','#1f2a5a','#2459c4','#7cc3f0','#c8102e','#6a1b3a','#f08fc0','#6b2fa0','#1e7a3c','#7fc45a','#f3d23a','#e8742a','#7a4a1f'];
+const SILK_PATS=['Plain','Stripes','Hoops','Diamond','V','Cross belts','Star','Spots','Halved'];
+const safeCol=c=>/^#[0-9a-f]{6}$/i.test(c||'')?c:'#8a8a8a';
+function silkSVG(s){
+  const b=safeCol(s.b),a=safeCol(s.a),sl=safeCol(s.s||s.a),c=safeCol(s.c);
+  const pat={Stripes:[31,43,55,67].map(x=>`<rect x="${x}" y="30" width="6" height="58" fill="${a}"/>`).join(''),Hoops:[40,56,72].map(y=>`<rect x="28" y="${y}" width="44" height="7" fill="${a}"/>`).join(''),Diamond:`<polygon points="50,40 62,58 50,76 38,58" fill="${a}"/>`,V:`<polygon points="28,30 38,30 50,58 62,30 72,30 50,78" fill="${a}"/>`,'Cross belts':`<polygon points="28,30 37,30 72,82 72,88 66,88 28,36" fill="${a}"/><polygon points="72,30 63,30 28,82 28,88 34,88 72,36" fill="${a}"/>`,Star:`<polygon points="50,44 54,54 65,54 56,61 59,72 50,65 41,72 44,61 35,54 46,54" fill="${a}"/>`,Spots:[[38,42],[60,44],[48,58],[36,72],[62,70],[50,82]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="4.5" fill="${a}"/>`).join(''),Halved:`<rect x="50" y="30" width="22" height="58" fill="${a}"/>`}[s.p]||'';
+  const id='k'+Math.random().toString(36).slice(2,8);
+  return `<svg viewBox="4 4 92 90" aria-hidden="true"><defs><clipPath id="${id}"><rect x="28" y="30" width="44" height="58"/></clipPath></defs><path d="M28 32 L10 58 L18 64 L28 50 Z" fill="${sl}" stroke="rgba(0,0,0,.3)"/><path d="M72 32 L90 58 L82 64 L72 50 Z" fill="${sl}" stroke="rgba(0,0,0,.3)"/><rect x="28" y="30" width="44" height="58" rx="3" fill="${b}" stroke="rgba(0,0,0,.3)"/><g clip-path="url(#${id})">${pat}</g><path d="M35 20 a15 13 0 0 1 30 0 Z" fill="${c}" stroke="rgba(0,0,0,.3)"/><rect x="32" y="19" width="36" height="5" rx="2.5" fill="${c}" stroke="rgba(0,0,0,.3)"/></svg>`;
+}
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const fmtDate=s=>{if(!s)return '';const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('en-IE',{day:'numeric',month:'short',year:'numeric'})};
@@ -296,8 +332,8 @@ let horses=[],filter='all',query='',mode=null,editId=null,runIdx=null,lastDelete
 const SUPABASE_URL='https://jwpotduzowmnbaetyuzq.supabase.co';
 const SUPABASE_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp3cG90ZHV6b3dtbmJhZXR5dXpxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY4MjQ0OTUsImV4cCI6MjExMjQwMDQ5NX0.n_cgSzZKj8tHx1VZopZ59VBAYKGtbUJ8ieloWFu3H3M';
 const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-const toRow=h=>({id:h.id,name:h.name,trainer:h.trainer||null,status:h.status||'watching',going:h.going||[],trip:h.trip||null,runs:h.runs||[],updated_at:new Date().toISOString()});
-const fromRow=r=>({id:r.id,name:r.name,trainer:r.trainer||'',status:r.status,going:r.going||[],trip:r.trip||'',runs:r.runs||[]});
+const toRow=h=>({id:h.id,name:h.name,trainer:h.trainer||null,status:h.status||'watching',going:h.going||[],trip:h.trip||null,runs:h.runs||[],form:h.form||null,silk:h.silk||null,updated_at:new Date().toISOString()});
+const fromRow=r=>({id:r.id,name:r.name,trainer:r.trainer||'',status:r.status,going:r.going||[],trip:r.trip||'',runs:r.runs||[],form:r.form||'',silk:r.silk||null,formUpdated:r.form_updated||''});
 /* offline: every change is kept on the phone first, then uploaded */
 let uid=null,flushing=false;
 const K=k=>'rj.'+k+'.'+uid;
@@ -409,10 +445,10 @@ function render(){
     const news='https://news.google.com/search?q='+encodeURIComponent('"'+h.name+'" horse')+'&hl=en-IE&gl=IE&ceid=IE:en';
     const search='https://www.google.com/search?q='+encodeURIComponent('"'+h.name+'" horse next run racecard');
     return `<article class="card">
-      <div class="cap" style="background:${SILKS[i%SILKS.length]}">${esc((h.name||'?').trim().charAt(0).toUpperCase())}</div>
+      ${h.silk?`<div class="cap silk">${silkSVG(h.silk)}</div>`:`<div class="cap" style="background:${SILKS[i%SILKS.length]}">${esc((h.name||'?').trim().charAt(0).toUpperCase())}</div>`}
       <h2>${esc(h.name)} <span class="badge ${esc(h.status)}">${esc(STATUS[h.status]||'Watching')}</span>${pend.has(h.id)?'<span class="badge wait">Waiting to upload</span>':''}</h2>
       <div class="suits">${h.trainer?'Trainer: <b style="color:var(--ink)">'+esc(h.trainer)+'</b>':'Trainer not added'}${suits?' · Should suit: '+esc(suits):''}</div>
-      <div class="suits">${runs.length} run${runs.length===1?'':'s'} noted</div>
+      <div class="suits">${h.form?'Form <span class="formfig">'+esc(h.form)+'</span> · ':''}${runs.length} run${runs.length===1?'':'s'} noted</div>
       <div class="runs">${runs.map(r=>`<div class="run">
         <div class="meta"><span>${esc(fmtDate(r.date))}</span><span>${esc(r.course)}</span>${r.pos?`<span class="pos">${esc(r.pos)}</span>`:''}${r.odds?`<span class="pos">@ ${esc(r.odds)}</span>`:''}${r.jockey?`<span style="font-weight:500">Ridden by ${esc(r.jockey)}</span>`:''}</div>
         ${(r.tags||[]).length?`<div class="tags">${r.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>`:''}
@@ -440,7 +476,7 @@ function open(m,h,ri){
   $('runFields').style.display=(m==='edit')?'none':'';
   $('sheetTitle').textContent={new:'Add a horse',edit:'Edit '+(h&&h.name),addrun:'New run — '+(h&&h.name),editrun:'Edit run — '+(h&&h.name)}[m];
   $('runHead').style.display=m==='new'?'':'none';
-  $('fName').value=h?h.name:'';$('fStatus').value=h?h.status:'watching';$('fTrip').value=h?h.trip||'':'';$('fTrainer').value=h?h.trainer||'':'';
+  $('fName').value=h?h.name:'';$('fStatus').value=h?h.status:'watching';$('fTrip').value=h?h.trip||'':'';$('fTrainer').value=h?h.trainer||'':'';$('fForm').value=h?h.form||'':'';silk=h&&h.silk?{...h.silk}:null;$('silkPick').hidden=true;drawSilk();
   picks($('fGoing'),GOING,h?h.going||[]:[]);
   $('fDate').value=r.date||today();$('fPos').value=r.pos||'';$('fOdds').value=r.odds||'';$('fJockey').value=r.jockey||'';$('fCourse').value=r.course||'';$('fNote').value=r.note||'';
   picks($('fTags'),TAGS,r.tags||[]);
@@ -458,7 +494,7 @@ async function submit(e){
     if(!name){$('err').textContent='Give the horse a name.';return}
     if(mode==='new'&&horses.some(x=>x.name.toLowerCase()===name.toLowerCase())){$('err').textContent='That horse is already in your notebook — use “+ Add a run” on it instead.';return}
     h=h||{id:'h'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),runs:[],created:Date.now()};
-    Object.assign(h,{name,status:$('fStatus').value,going:picked($('fGoing')),trip:$('fTrip').value.trim(),trainer:$('fTrainer').value.trim()});
+    Object.assign(h,{name,status:$('fStatus').value,going:picked($('fGoing')),trip:$('fTrip').value.trim(),trainer:$('fTrainer').value.trim(),form:$('fForm').value.trim().slice(0,20),silk:silk?{...silk}:null});
     if(mode==='new'&&(run.course||run.note||run.pos||run.odds||run.jockey||run.tags.length))h.runs.push(run);
   }else{
     if(!run.course&&!run.note){$('err').textContent='Add at least the course or a note.';return}
@@ -545,6 +581,25 @@ $('shareGo').addEventListener('click',async()=>{
   catch(e){if(e.name!=='AbortError')$('shareErr').textContent='Couldn’t open sharing. Use Save image instead.'}
 });
 
+/* ---------- silks picker ---------- */
+let silk=null;
+function drawSilk(){
+  const btn=$('silkBtn');
+  btn.innerHTML=silk?silkSVG(silk):'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" style="padding:12px;color:var(--mute)"><path d="M9 3h6l5 4-3 4-2-1v11H9V10l-2 1-3-4z"/></svg>';
+  btn.classList.toggle('set',!!silk);
+  $('silkTxt').textContent=silk?'Tap to change silks':'Tap to add the jockey’s colours';
+  const cur=silk||{};
+  document.querySelectorAll('#silkPick .sws').forEach(w=>{const k=w.dataset.k;w.innerHTML=SILK_COLS.map(c=>`<button type="button" class="sw${(cur[k]||'')===c?' on':''}" style="background:${c}" data-c="${c}" aria-label="Colour ${c}"></button>`).join('')});
+  $('silkPats').innerHTML=SILK_PATS.map(p=>`<button type="button" class="${(cur.p||'Plain')===p?'on':''}" data-p="${p}">${p}</button>`).join('');
+}
+$('silkBtn').addEventListener('click',()=>{if(!silk)silk={b:'#1f2a5a',p:'Plain',a:'#ffffff',s:'#1f2a5a',c:'#1f2a5a'};$('silkPick').hidden=false;drawSilk()});
+$('silkPick').addEventListener('click',e=>{
+  const c=e.target.closest('[data-c]'),p=e.target.closest('[data-p]');
+  if(c){const k=c.parentElement.dataset.k;silk[k]=c.dataset.c;drawSilk()}
+  else if(p){silk.p=p.dataset.p;drawSilk()}
+});
+$('silkDone').addEventListener('click',()=>{$('silkPick').hidden=true});
+$('silkClear').addEventListener('click',()=>{silk=null;$('silkPick').hidden=true;drawSilk()});
 /* ---------- follow links (?f=ID) ---------- */
 const SITE_URL=location.origin+location.pathname;
 const followId=new URLSearchParams(location.search).get('f');
@@ -555,32 +610,32 @@ async function loadShared(){
   const {data}=await sb.from('shares').select('horse').eq('id',followId).maybeSingle();
   if(!data||!data.horse)return;
   shared=data.horse;const r=shared.run||{};
-  $('fName').textContent=shared.name;
-  $('fMeta').textContent=[shared.trainer&&('Trainer: '+shared.trainer),shared.trip&&('Should suit: '+shared.trip)].filter(Boolean).join(' · ');
-  $('fRace').textContent=raceLine(r);
-  $('fNote').textContent=r.note?'“'+r.note+'”':'';
+  $('flName').textContent=shared.name;
+  $('flMeta').textContent=[shared.trainer&&('Trainer: '+shared.trainer),shared.trip&&('Should suit: '+shared.trip)].filter(Boolean).join(' · ');
+  $('flRace').textContent=raceLine(r);
+  $('flNote').textContent=r.note?'“'+r.note+'”':'';
   $('follow').hidden=false;followState();
 }
 function followState(){
   if(!shared)return;
   const inList=horses.some(x=>x.name.trim().toLowerCase()===shared.name.trim().toLowerCase());
-  $('fGo').hidden=!uid||inList;
-  $('fHint').hidden=!!uid;
-  if(uid&&inList)$('fMsg').textContent=shared.name+' is on your list. You’ll get an alert when it’s declared.';
+  $('flGo').hidden=!uid||inList;
+  $('flHint').hidden=!!uid;
+  if(uid&&inList)$('flMsg').textContent=shared.name+' is on your list. You’ll get an alert when it’s declared.';
 }
 function closeFollow(){$('follow').hidden=true;shared=null;history.replaceState(null,'',SITE_URL)}
-$('fNo').addEventListener('click',closeFollow);
-$('fGo').addEventListener('click',async()=>{
+$('flNo').addEventListener('click',closeFollow);
+$('flGo').addEventListener('click',async()=>{
   if(!shared||!store)return;
   const r=shared.run||{};
-  const h={id:'h'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:shared.name,trainer:shared.trainer||'',status:'watching',going:shared.going||[],trip:shared.trip||'',runs:[{date:r.date||'',course:r.course||'',pos:r.pos||'',odds:r.odds||'',jockey:r.jockey||'',tags:r.tags||[],note:r.note?('Shared by Next Time Out: '+r.note):''}]};
+  const h={id:'h'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:shared.name,trainer:shared.trainer||'',status:'watching',going:shared.going||[],trip:shared.trip||'',form:shared.form||'',silk:shared.silk||null,runs:[{date:r.date||'',course:r.course||'',pos:r.pos||'',odds:r.odds||'',jockey:r.jockey||'',tags:r.tags||[],note:r.note?('Shared by Next Time Out: '+r.note):''}]};
   await store.save(h);
-  $('fGo').hidden=true;$('fMsg').textContent='Added '+shared.name+' to your list. Turn on alerts (tap your initial, top right) to hear when it runs.';
+  $('flGo').hidden=true;$('flMsg').textContent='Added '+shared.name+' to your list. Turn on alerts (tap your initial, top right) to hear when it runs.';
   setTimeout(()=>{if(shared)closeFollow()},6000);
 });
 async function makeFollowLink(h){
   const r=[...(h.runs||[])].sort((a,b)=>(b.date||'').localeCompare(a.date||''))[0]||{};
-  const horse={name:h.name,trainer:h.trainer||'',trip:h.trip||'',going:h.going||[],run:{date:r.date||'',course:r.course||'',pos:r.pos||'',odds:r.odds||'',jockey:r.jockey||'',tags:r.tags||[],note:r.note||''}};
+  const horse={name:h.name,trainer:h.trainer||'',trip:h.trip||'',going:h.going||[],form:h.form||'',silk:h.silk||null,run:{date:r.date||'',course:r.course||'',pos:r.pos||'',odds:r.odds||'',jockey:r.jockey||'',tags:r.tags||[],note:r.note||''}};
   const {data,error}=await sb.from('shares').insert({horse}).select('id').single();
   if(error)throw error;
   return SITE_URL+'?f='+data.id;
