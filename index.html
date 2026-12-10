@@ -44,10 +44,12 @@ button{cursor:pointer}
 @media (max-width:600px){
 .top{padding-top:max(16px,env(safe-area-inset-top))}
 .top .row{flex-wrap:wrap;gap:10px}
-.top h1{flex:1 1 calc(100% - 64px);white-space:nowrap;font-size:28px}
+.top h1{flex:1 1 calc(100% - 128px);white-space:nowrap;font-size:28px}
+.acct{order:2}
+.add{order:3}
 .top h1 small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.add{flex:1 1 auto}
-.out{height:48px}
+.add{flex:1 1 100%}
+
 .tools input{flex-basis:100%}
 .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px;width:calc(100% + 32px)}
 .chips::-webkit-scrollbar{display:none}
@@ -61,7 +63,14 @@ button{cursor:pointer}
     <span class="logo"><svg width="34" height="42" viewBox="40 6 94 118" aria-hidden="true"><rect x="42" y="8" width="90" height="114" rx="10" fill="#0f3d2e"></rect><rect x="42" y="8" width="16" height="114" rx="6" fill="#0a2a20"></rect><rect x="58" y="30" width="74" height="22" fill="#f2c230"></rect><rect x="76" y="30" width="18" height="11" fill="#0f3d2e"></rect><rect x="112" y="30" width="20" height="11" fill="#0f3d2e"></rect><rect x="58" y="41" width="18" height="11" fill="#0f3d2e"></rect><rect x="94" y="41" width="18" height="11" fill="#0f3d2e"></rect><g transform="translate(61 60) scale(0.48)"><path d="M58 0 L64 10 C74 18 86 38 92 62 L96 100 L60 100 C58 88 56 80 50 74 C44 72 36 74 28 78 C20 82 10 82 7 76 C4 70 8 64 14 58 C24 46 34 32 46 18 L52 12 Z" fill="#f2c230"></path><path d="M64 10 C76 22 84 40 88 62 L90 100 L84 100 C82 76 78 50 66 26 Z" fill="#d9a514"></path><circle cx="46" cy="34" r="4" fill="#0f3d2e"></circle><circle cx="12" cy="70" r="2.5" fill="#0f3d2e"></circle></g><path d="M110 8 V112 L118 104 L126 112 V8 Z" fill="#d9453a"></path></svg></span>
     <h1>Next Time Out<small>Your horses to follow</small></h1>
     <button class="add" id="addBtn">+ Add horse</button>
-    <button class="out" id="outBtn" style="display:none">Log out</button>
+    <div class="acct" id="acct" style="display:none">
+      <button class="me" id="meBtn" type="button" aria-label="Your account" aria-haspopup="true" aria-expanded="false">?</button>
+      <div class="menu" id="meMenu" hidden>
+        <p class="menu-email" id="meEmail"></p>
+        <p class="menu-count" id="meCount"></p>
+        <button class="menu-out" id="outBtn" type="button">Log out</button>
+      </div>
+    </div>
   </div>
   <div class="tools">
     <input id="q" type="search" placeholder="Search horse, trainer, jockey or note" aria-label="Search">
@@ -113,7 +122,15 @@ main{max-width:760px;margin:0 auto;padding:18px max(4vw,12px) 90px}
 .auth input{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--bg)}
 .auth .go{width:100%;margin-top:18px;justify-content:center}
 .link{background:none;border:0;color:inherit;text-decoration:underline;padding:12px 0;min-height:44px}
-.out{background:transparent;color:#fff;border:1px solid #3f6b58;border-radius:999px;height:48px;padding:0 14px;white-space:nowrap}
+.acct{position:relative;flex:none}
+.me{width:48px;height:48px;border-radius:50%;border:2px solid #f2c230;background:#0a2a20;color:#f2c230;font:700 22px "Barlow Condensed",sans-serif;display:grid;place-items:center;padding:0}
+.me[aria-expanded=true]{background:#f2c230;color:#0f3d2e}
+.menu{position:absolute;right:0;top:56px;z-index:30;width:min(260px,80vw);background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.menu[hidden]{display:none}
+.menu p{margin:0}
+.menu-email{font-weight:600;overflow-wrap:anywhere}
+.menu-count{font-size:14px;color:var(--mute);margin:4px 0 12px!important}
+.menu-out{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--red);font-weight:600}
 </style>
 <section class="auth" id="auth" style="display:none">
   <form id="authForm" novalidate>
@@ -303,7 +320,7 @@ window.addEventListener('offline',showQueueState);
 setInterval(()=>{if(queue().length)flush()},20000);
 /* ---------- accounts ---------- */
 let signup=false;
-function showAuth(on){$('addBtn').style.display=on?'none':'';document.querySelector('.tools').style.display=on?'none':'';$('auth').style.display=on?'':'none';$('app').style.display=on?'none':'';$('outBtn').style.display=on?'none':''}
+function showAuth(on){$('addBtn').style.display=on?'none':'';document.querySelector('.tools').style.display=on?'none':'';$('auth').style.display=on?'':'none';$('app').style.display=on?'none':'';$('acct').style.display=on?'none':'';if(on)closeMe()}
 function setMode(up){signup=up;$('authTitle').textContent=up?'Create your account':'Log in';$('authGo').textContent=up?'Sign up':'Log in';$('authSwap').textContent=up?'Have an account? Log in':'New here? Create an account';$('authMsg').textContent=''}
 $('authSwap').addEventListener('click',()=>setMode(!signup));
 $('authForm').addEventListener('submit',async e=>{
@@ -317,15 +334,21 @@ $('authForm').addEventListener('submit',async e=>{
   if(signup&&!data.session){$('authMsg').textContent='Check your email for a link to confirm your account, then log in.';setTimeout(()=>setMode(false),50);return}
   $('authMsg').textContent='';
 });
-$('outBtn').addEventListener('click',()=>sb.auth.signOut());
+$('outBtn').addEventListener('click',()=>{closeMe();sb.auth.signOut()});
+function setMe(email){const e=email||'';$('meBtn').textContent=(e.trim()[0]||'?').toUpperCase();$('meEmail').textContent=e||'Signed in'}
+function closeMe(){$('meMenu').hidden=true;$('meBtn').setAttribute('aria-expanded','false')}
+$('meBtn').addEventListener('click',e=>{e.stopPropagation();const open=$('meMenu').hidden;$('meMenu').hidden=!open;$('meBtn').setAttribute('aria-expanded',String(open))});
+document.addEventListener('click',e=>{if(!$('acct').contains(e.target))closeMe()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMe()});
 sb.auth.onAuthStateChange((ev,session)=>{
-  if(session){uid=session.user.id;showAuth(false);if(ev!=='TOKEN_REFRESHED')load()}
+  if(session){uid=session.user.id;setMe(session.user.email);showAuth(false);if(ev!=='TOKEN_REFRESHED')load()}
   else{uid=null;horses=[];render();netBanner('');showAuth(true)}
 });
 function init(){}
 
 /* ---------- list ---------- */
 function render(){
+  {const n=horses.length,b=horses.filter(h=>h.status==='backnext').length;$('meCount').textContent=n+(n===1?' horse':' horses')+' in your list'+(b?' \u00b7 '+b+' to back next time':'');}
   const q=query.trim().toLowerCase();
   const list=horses
     .filter(h=>filter==='all'||h.status===filter)
