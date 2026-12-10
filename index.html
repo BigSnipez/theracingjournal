@@ -68,6 +68,12 @@ button{cursor:pointer}
       <div class="menu" id="meMenu" hidden>
         <p class="menu-email" id="meEmail"></p>
         <p class="menu-count" id="meCount"></p>
+        <div class="menu-alerts">
+          <p class="menu-al-title">Race-day alerts</p>
+          <p class="menu-al-state" id="alState">Get a notification the evening before a horse on your list runs.</p>
+          <button class="menu-btn go" id="alOn" type="button">Turn on alerts</button>
+          <button class="menu-btn" id="alTest" type="button" hidden>Send me a test alert</button>
+        </div>
         <button class="menu-out" id="outBtn" type="button">Log out</button>
       </div>
     </div>
@@ -130,6 +136,12 @@ main{max-width:760px;margin:0 auto;padding:18px max(4vw,12px) 90px}
 .menu p{margin:0}
 .menu-email{font-weight:600;overflow-wrap:anywhere}
 .menu-count{font-size:14px;color:var(--mute);margin:4px 0 12px!important}
+.menu-alerts{border-top:1px solid var(--line);padding:12px 0;margin-bottom:10px;border-bottom:1px solid var(--line)}
+.menu-al-title{font-weight:600}
+.menu-al-state{font-size:14px;color:var(--mute);margin:2px 0 10px!important}
+.menu-btn{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);font-weight:600;margin-top:6px}
+.menu-btn.go{background:#0f3d2e;color:#fff;border-color:#0f3d2e}
+.menu-btn[hidden]{display:none}
 .menu-out{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--red);font-weight:600}
 </style>
 <section class="auth" id="auth" style="display:none">
@@ -501,6 +513,44 @@ $('shareGo').addEventListener('click',async()=>{
   catch(e){if(e.name!=='AbortError')$('shareErr').textContent='Couldn’t open sharing. Use Save image instead.'}
 });
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+/* ---------- race-day alerts (web push) ---------- */
+const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const isInstalled=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const pushOK='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+function alMsg(t){$('alState').textContent=t}
+function b64ToBytes(b){const p='='.repeat((4-b.length%4)%4),s=atob((b+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(s,c=>c.charCodeAt(0))}
+async function alertsState(){
+  if(!pushOK){
+    if(isIOS&&!isInstalled){alMsg('On iPhone, add the app to your home screen first (Share → Add to Home Screen), then open it from there to turn on alerts.');$('alOn').hidden=true;return}
+    alMsg('This browser can’t show notifications. Try Chrome, or the home-screen app.');$('alOn').hidden=true;return}
+  const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();
+  if(sub&&Notification.permission==='granted'){alMsg('Alerts are on for this phone.');$('alOn').hidden=true;$('alTest').hidden=false}
+  else if(Notification.permission==='denied'){alMsg('Notifications are blocked for this app. Allow them in your phone’s settings, then try again.');$('alOn').hidden=false;$('alTest').hidden=true}
+  else{alMsg('Get a notification the evening before a horse on your list runs.');$('alOn').hidden=false;$('alTest').hidden=true}
+}
+$('alOn').addEventListener('click',async()=>{
+  try{
+    $('alOn').disabled=true;alMsg('Turning on…');
+    const perm=await Notification.requestPermission();
+    if(perm!=='granted'){alMsg('You’ll need to allow notifications to get alerts.');return}
+    const {data,error}=await sb.functions.invoke('alerts',{body:{action:'key'}});
+    if(error||!data?.publicKey)throw error||new Error('no key');
+    const reg=await navigator.serviceWorker.ready;
+    const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64ToBytes(data.publicKey)});
+    const j=sub.toJSON();
+    const {error:e2}=await sb.from('push_subscriptions').upsert({endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth});
+    if(e2)throw e2;
+    await alertsState();
+  }catch(e){alMsg('Couldn’t turn on alerts. Check your signal and try again.')}
+  finally{$('alOn').disabled=false}
+});
+$('alTest').addEventListener('click',async()=>{
+  alMsg('Sending…');
+  const {data,error}=await sb.functions.invoke('alerts',{body:{action:'test'}});
+  alMsg(error?'Couldn’t send the test. Try again.':(data&&data.sent?'Test sent. It should pop up in a few seconds.':'No phone found for alerts. Turn them on again.'));
+});
+$('meBtn').addEventListener('click',()=>{alertsState().catch(()=>{})});
 /* ---------- events ---------- */
 $('addBtn').addEventListener('click',()=>store&&open('new'));
 $('cancel').addEventListener('click',close);

@@ -1,4 +1,4 @@
-const CACHE='rj-v3';
+const CACHE='rj-v4';
 const CORE=['./','index.html','manifest.json','icon-32.png','icon-180.png','icon-192.png','icon-512.png','https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
@@ -14,4 +14,12 @@ self.addEventListener('fetch',e=>{
     const net=fetch(r).then(res=>{if(res.ok||res.type==='opaque'){const copy=res.clone();caches.open(CACHE).then(c=>c.put(r,copy))}return res}).catch(()=>hit);
     return hit||net;
   }));
+});
+self.addEventListener('push',e=>{
+  let d={};try{d=e.data?e.data.json():{}}catch(_){d={title:'Next Time Out',body:e.data&&e.data.text()}}
+  e.waitUntil(self.registration.showNotification(d.title||'Next Time Out',{body:d.body||'',icon:'icon-192.png',badge:'icon-192.png',tag:d.tag,data:{url:d.url||'./'}}));
+});
+self.addEventListener('notificationclick',e=>{
+  e.notification.close();const url=(e.notification.data&&e.notification.data.url)||'./';
+  e.waitUntil(clients.matchAll({type:'window',includeUncontrolled:true}).then(ws=>{for(const w of ws){if(w.url.startsWith(self.registration.scope)&&'focus' in w)return w.focus()}return clients.openWindow(url)}));
 });
